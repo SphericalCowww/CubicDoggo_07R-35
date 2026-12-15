@@ -1,7 +1,7 @@
 # This config file is used by ros2_control
 /cubic_doggo/controller_manager:
   ros__parameters:
-    update_rate: 100  # Hz
+    update_rate: 50  # Hz
 
     # Replace the 4 individual ones with this:
     all_legs_controller:
