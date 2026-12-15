@@ -1,6 +1,6 @@
 # Cubic Doggo 07R-35: Homemade 12-DOF 4-Legged Robot Recipe, With IMU
 
-Cubic Doggo 07R-35 High IMUbility is an upgrade from [Cubic Doggo 07B Wouf](https://github.com/SphericalCowww/CubicDoggo). It receives several gait improvements and uses an IMU for balance. 
+Cubic Doggo 07R-35 Wouf High IMUbility is an upgrade from [Cubic Doggo 07B Wouf](https://github.com/SphericalCowww/CubicDoggo). It receives several gait improvements and uses an IMU for balance. 
 
 ## Ingredients
 
