@@ -34,6 +34,29 @@ Download ``ST/SC serial bus servo control library (Linux)`` from <a href="https:
     # journalctl -u robot_startup.service -n 100 > start_robot_output.txt      # to check the output
     # journalctl -u robot_startup.service -f                                   # to follow the log live
 
+### Setting the latency
+
+Update to run the firmware with proper permissions to avoid latency:
+
+    sudo addgroup realtime
+    sudo usermod -a -G realtime $USER
+    sudo vim /etc/security/limits.d/realtime.conf
+    ----------  add:
+    @realtime soft rtprio 99
+    @realtime soft priority 99
+    @realtime soft memlock unlimited
+    @realtime hard rtprio 99
+    @realtime hard priority 99
+    @realtime hard memlock unlimited
+    ---------- 
+    sudo reboot
+
+And to check:
+
+    groups            
+    ulimit -r
+    ulimit -l
+
 
 ## References:
 
