@@ -52,7 +52,7 @@ namespace cubic_leg1_namespace {
 
             void initialize_servo_(uint8_t servo_idx);
             void read_controller_range_();
-            bool read_controller_range_sync_();
+            void read_controller_range_sync_();
     };    
 }
 

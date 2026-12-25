@@ -111,7 +111,7 @@ namespace cubic_leg1_namespace {
 
         // WARNING: TURN OFF CURRENT READ CODE DUE TO LATENCY
         read_controller_range_();
-
+        read_controller_range_sync_();
 
 
         for (std::size_t servo_idx = 0; servo_idx < servo_N_; servo_idx++) {
@@ -160,6 +160,7 @@ namespace cubic_leg1_namespace {
     }
     void HardwareInterfaceST3215_cubic_leg1::read_controller_range_() {
         auto t0 = std::chrono::steady_clock::now();     
+
         for (std::size_t servo_idx = 0; servo_idx < servo_N_; servo_idx++) {
             uint8_t raw_data[6];
             if (sts_wb_.Read(servo_channels_[servo_idx], 56, raw_data, 6) == 6) {
@@ -170,72 +171,34 @@ namespace cubic_leg1_namespace {
                 sts_eff_[servo_idx] = -32768; 
             }
         }
+
         auto dt = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-        RCLCPP_INFO(get_logger(), "HERE: took %.3f ms", 1000*dt);
+        RCLCPP_INFO(get_logger(), "READ: took %.3f ms", 1000*dt);
     }
-    bool HardwareInterfaceST3215_cubic_leg1::read_controller_range_sync_() {
-        uint8_t packet[64];
-        int packet_idx = 0;
-        packet[packet_idx++] = 0xFF;
-        packet[packet_idx++] = 0xFF;
-        packet[packet_idx++] = 0xFE;            // Broadcast ID
-        uint8_t len_pos_idx = packet_idx;       // Remember where to put length
-        packet_idx++;                           // Skip length for now
-        packet[packet_idx++] = 0x82;            // SYNC_READ instruction
-        packet[packet_idx++] = 0x38;            // Starting Address (Position L)
-        packet[packet_idx++] = 0x00;            // Address High (0x38)
-        packet[packet_idx++] = 0x06;            // Data length per servo (6 bytes)
-        for (size_t servo_idx = 0; servo_idx < servo_N_; servo_idx++) {
-            packet[packet_idx++] = servo_channels_[servo_idx]; // Add servo IDs
-        }
-        packet[len_pos_idx] = packet_idx - len_pos_idx - 1; // Calculate length (bytes after length byte)
-        uint8_t checksum = 0;
-        for (int checksum_idx = 2; checksum_idx < packet_idx; checksum_idx++) { // Start from Broadcast ID
-            checksum += packet[checksum_idx];
-        }
-        packet[packet_idx++] = ~checksum & 0xFF;
-
-        if (write(sts_wb_.SCSerial->fd, packet, packet_idx) != packet_idx) {
-            return false;
-        }
-        uint8_t rxbuf[256];
-        int rxlen = read(sts_wb_.SCSerial->fd, rxbuf, sizeof(rxbuf));
-        if (rxlen <= 0) return false;
-
-        int pos_idx = 0;
-        int parsed_N = 0;
-        while (pos_idx + 6 <= rxlen) {
-            if (rxbuf[pos_idx] != 0xFF || rxbuf[pos_idx+1] != 0xFF) {   // Look for packet header
-                pos_idx++; 
-                continue; 
-            }
+    void HardwareInterfaceST3215_cubic_leg1::read_controller_range_sync_() {
+        auto t0 = std::chrono::steady_clock::now();
         
-            uint8_t servo_id = rxbuf[pos_idx+2];
-            uint8_t remaining_len = rxbuf[pos_idx+3];                   // Length of remaining bytes in this packet
-            if (pos_idx + 4 + remaining_len > rxlen) break;             // Incomplete packet
-            int servo_id_idx = -1;
-            for (size_t servo_idx = 0; servo_idx < servo_N_; servo_idx++) {
-                if (servo_channels_[servo_idx] == servo_id) { 
-                    servo_id_idx = servo_idx; 
-                    break; 
-                }
+        uint8_t raw_data[6];
+        sts_wb_.syncReadBegin(servo_N_, sizeof(raw_data));
+        sts_wb_.syncReadPacketTx(servo_channels_, servo_N_, SMS_STS_PRESENT_POSITION_L, sizeof(raw_data));
+        for (std::size_t servo_idx = 0; servo_idx < servo_N_; servo_idx++) {
+            if (sts_wb_.syncReadPacketRx(servo_channels_[servo_idx], raw_data)) {
+                sts_pos_[servo_idx] = sts_wb_.syncReadRxPacketToWrod(15);
+                sts_vel_[servo_idx] = sts_wb_.syncReadRxPacketToWrod(15);
+                sts_eff_[servo_idx] = sts_wb_.syncReadRxPacketToWrod(15);
+            } else {
+                sts_eff_[servo_idx] = -32768;
             }
-            
-            // ST Series response data starts after: Header(2) + ID(1) + Len(1) + Error(1) = 5 bytes offset
-            // The official example shows the response length (0x0A) includes Error + 8 data bytes + Checksum
-            // For 6 bytes of data (Pos+Vel+Load), length should be 1(Err)+6(Data)+1(Chk) = 8 (0x08)
-            if (servo_id_idx >= 0 && remaining_len >= 8) { 
-                uint8_t* data = &rxbuf[pos_idx+5];                      // Skip FF FF ID LEN ERR
-                sts_pos_[servo_id_idx] = *(int16_t*)&data[0];
-                sts_vel_[servo_id_idx] = *(int16_t*)&data[2];
-                sts_eff_[servo_id_idx] = *(int16_t*)&data[4];
-                parsed_N++;
-            }
-            pos_idx += 4 + remaining_len;                               // Move to the next packet
         }
-        return (parsed_N == (int)servo_N_);
+        sts_wb_.syncReadEnd();
+
+        auto dt = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        RCLCPP_INFO(get_logger(), "READ_SYNC: took %.3f ms", 1000*dt);
     }
 }
 #include "pluginlib/class_list_macros.hpp"
 PLUGINLIB_EXPORT_CLASS(cubic_leg1_namespace::HardwareInterfaceST3215_cubic_leg1, hardware_interface::SystemInterface)
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+
+

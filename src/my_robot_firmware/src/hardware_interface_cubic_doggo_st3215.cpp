@@ -141,16 +141,21 @@ namespace cubic_doggo_namespace {
         RCLCPP_DEBUG(get_logger(), "hardware_interface:read()");
         (void) time;  
         (void) period;
-    
-
-
-        // WARNING: TURN OFF CURRENT READ CODE DUE TO LATENCY
-        //std::thread thread0(&HardwareInterfaceST3215_cubic_doggo::read_controller_range, this, 0);
-        //std::thread thread1(&HardwareInterfaceST3215_cubic_doggo::read_controller_range, this, 1);
-        //thread0.join(); thread1.join();
+   
+         
+        //auto t0_ = std::chrono::steady_clock::now();
+        //std::thread thread0_(&HardwareInterfaceST3215_cubic_doggo::read_controller_range_, this, 0);
+        //std::thread thread1_(&HardwareInterfaceST3215_cubic_doggo::read_controller_range_, this, 1);
+        //thread0_.join(); thread1_.join();
+        //auto dt_ = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0_).count();
+        //RCLCPP_INFO(get_logger(), "READ: took %.3f ms", 1000*dt_);    
         
-
-
+        //auto t0 = std::chrono::steady_clock::now();
+        std::thread thread0(&HardwareInterfaceST3215_cubic_doggo::read_controller_range_sync_, this, 0);
+        std::thread thread1(&HardwareInterfaceST3215_cubic_doggo::read_controller_range_sync_, this, 1);
+        thread0.join(); thread1.join();
+        //auto dt = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        //RCLCPP_INFO(get_logger(), "READ_SYNC: took %.3f ms", 1000*dt);  
 
         for (std::size_t servo_idx = 0; servo_idx < servo_N_; servo_idx++) {
             rad_pos_[servo_idx] = (double) (sts_range_-sts_pos_[servo_idx])*(2.0*M_PI)/sts_range_;
@@ -198,7 +203,7 @@ namespace cubic_doggo_namespace {
         sts_vel_[servo_idx] = 0;
         sts_eff_[servo_idx] = 0;
     }
-    void HardwareInterfaceST3215_cubic_doggo::read_controller_range(std::size_t sts_idx) {
+    void HardwareInterfaceST3215_cubic_doggo::read_controller_range_(std::size_t sts_idx) {
         std::size_t servo_start_idx = (sts_idx == 0) ? 0 : servo_N_/2;
         std::size_t servo_end_idx   = servo_start_idx + servo_N_/2;
         for (std::size_t servo_idx = servo_start_idx; servo_idx < servo_end_idx; servo_idx++) {
@@ -212,7 +217,37 @@ namespace cubic_doggo_namespace {
             }
         }
     }
+    void HardwareInterfaceST3215_cubic_doggo::read_controller_range_sync_(std::size_t sts_idx) {
+        std::size_t servo_start_idx = (sts_idx == 0) ? 0 : servo_N_/2;
+        std::size_t servo_end_idx = servo_start_idx + servo_N_/2;
+        uint8_t raw_data[6];
+        sts_wb_[sts_idx].syncReadBegin(servo_N_/2, sizeof(raw_data));
+        int tx_result = sts_wb_[sts_idx].syncReadPacketTx(&servo_channels_[servo_start_idx], servo_N_/2, 
+                                                          SMS_STS_PRESENT_POSITION_L, sizeof(raw_data));
+        if (tx_result <= 0) {
+            RCLCPP_ERROR(get_logger(), 
+                         "hardware_interface:read_controller_range_sync_(): transmission failed on bus %zu", sts_idx);
+        }
+        for (std::size_t servo_idx = servo_start_idx; servo_idx < servo_end_idx; servo_idx++) {
+            if (sts_wb_[sts_idx].syncReadPacketRx(servo_channels_[servo_idx], raw_data)) {
+                sts_pos_[servo_idx] = sts_wb_[sts_idx].syncReadRxPacketToWrod(15);
+                sts_vel_[servo_idx] = sts_wb_[sts_idx].syncReadRxPacketToWrod(15);
+                sts_eff_[servo_idx] = sts_wb_[sts_idx].syncReadRxPacketToWrod(15);
+
+            } else {
+                sts_eff_[servo_idx] = -32768;
+            }
+        }
+        sts_wb_[sts_idx].syncReadEnd();
+    }
+
 }
 #include "pluginlib/class_list_macros.hpp"
 PLUGINLIB_EXPORT_CLASS(cubic_doggo_namespace::HardwareInterfaceST3215_cubic_doggo,hardware_interface::SystemInterface)
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+
+
+
+
+

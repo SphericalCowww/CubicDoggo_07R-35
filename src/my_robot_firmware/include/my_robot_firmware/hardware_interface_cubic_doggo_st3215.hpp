@@ -51,7 +51,8 @@ namespace cubic_doggo_namespace {
             s16     sts_range_ = MAX_POSITION + 1 - MIN_POSITION;
 
             void initialize_servo_(uint8_t servo_idx);
-            void read_controller_range(std::size_t sts_idx);
+            void read_controller_range_(std::size_t sts_idx);
+            void read_controller_range_sync_(std::size_t sts_idx);
     };    
 }
 
