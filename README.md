@@ -53,9 +53,9 @@ Update to run the firmware with proper permissions to avoid latency:
 
 And to check:
 
-    groups            
-    ulimit -r
-    ulimit -l
+    groups           # includes: realtime
+    ulimit -r        # shows: 99
+    ulimit -l        # shows: unlimited
 
 
 ## References:
