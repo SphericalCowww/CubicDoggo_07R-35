@@ -51,7 +51,8 @@ namespace cubic_leg1_namespace {
             s16     sts_range_ = MAX_POSITION + 1 - MIN_POSITION;
 
             void initialize_servo_(uint8_t servo_idx);
-            void read_controller_range();
+            void read_controller_range_();
+            bool read_controller_range_sync_();
     };    
 }
 

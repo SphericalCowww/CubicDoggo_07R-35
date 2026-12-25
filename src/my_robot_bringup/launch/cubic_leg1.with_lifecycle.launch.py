@@ -87,7 +87,7 @@ def generate_launch_description():
         leg1_controller_spawner,
         moveit_launcher,
         lifecycle_node,
-        rviz_node,
+        #rviz_node,
     ])
 
 ######################################################################################################################

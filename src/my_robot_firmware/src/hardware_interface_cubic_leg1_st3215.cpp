@@ -110,7 +110,7 @@ namespace cubic_leg1_namespace {
 
 
         // WARNING: TURN OFF CURRENT READ CODE DUE TO LATENCY
-        //read_controller_range();
+        read_controller_range_();
 
 
 
@@ -158,8 +158,8 @@ namespace cubic_leg1_namespace {
         sts_acc_[servo_idx] = 0;
         sts_eff_[servo_idx] = 0;
     }
-    void HardwareInterfaceST3215_cubic_leg1::read_controller_range() {
-        //auto t0 = std::chrono::steady_clock::now();     
+    void HardwareInterfaceST3215_cubic_leg1::read_controller_range_() {
+        auto t0 = std::chrono::steady_clock::now();     
         for (std::size_t servo_idx = 0; servo_idx < servo_N_; servo_idx++) {
             uint8_t raw_data[6];
             if (sts_wb_.Read(servo_channels_[servo_idx], 56, raw_data, 6) == 6) {
@@ -170,83 +170,71 @@ namespace cubic_leg1_namespace {
                 sts_eff_[servo_idx] = -32768; 
             }
         }
-        //auto dt = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-        //RCLCPP_INFO(get_logger(), "HERE: took %.3f ms", 1000*dt);
+        auto dt = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        RCLCPP_INFO(get_logger(), "HERE: took %.3f ms", 1000*dt);
     }
-    /*
-    bool HardwareInterfaceST3215_cubic_leg1::sync_read_controller_range() {
-        // 1. Assemble the SYNC_READ packet
+    bool HardwareInterfaceST3215_cubic_leg1::read_controller_range_sync_() {
         uint8_t packet[64];
-        int idx = 0;
-        packet[idx++] = 0xFF;
-        packet[idx++] = 0xFF;
-        packet[idx++] = 0xFE;       // Broadcast ID
-        uint8_t len_pos = idx;      // Remember where to put length
-        idx++;                      // Skip length for now
-        packet[idx++] = 0x82;       // SYNC_READ instruction
-        packet[idx++] = 0x38;       // Starting Address (Position L)
-        packet[idx++] = 0x00;       // Address High (0x38)
-        packet[idx++] = 0x06;       // Data length per servo (6 bytes)
-
-        for (size_t i = 0; i < servo_N_; i++) {
-            packet[idx++] = servo_channels_[i]; // Add servo IDs
+        int packet_idx = 0;
+        packet[packet_idx++] = 0xFF;
+        packet[packet_idx++] = 0xFF;
+        packet[packet_idx++] = 0xFE;            // Broadcast ID
+        uint8_t len_pos_idx = packet_idx;       // Remember where to put length
+        packet_idx++;                           // Skip length for now
+        packet[packet_idx++] = 0x82;            // SYNC_READ instruction
+        packet[packet_idx++] = 0x38;            // Starting Address (Position L)
+        packet[packet_idx++] = 0x00;            // Address High (0x38)
+        packet[packet_idx++] = 0x06;            // Data length per servo (6 bytes)
+        for (size_t servo_idx = 0; servo_idx < servo_N_; servo_idx++) {
+            packet[packet_idx++] = servo_channels_[servo_idx]; // Add servo IDs
         }
-
-        packet[len_pos] = idx - len_pos - 1; // Calculate length (bytes after length byte)
-    
-        // Calculate Checksum (exclude header 0xFF 0xFF and Broadcast ID 0xFE)
+        packet[len_pos_idx] = packet_idx - len_pos_idx - 1; // Calculate length (bytes after length byte)
         uint8_t checksum = 0;
-        for (int i = 2; i < idx; i++) { // Start from Broadcast ID
-            checksum += packet[i];
+        for (int checksum_idx = 2; checksum_idx < packet_idx; checksum_idx++) { // Start from Broadcast ID
+            checksum += packet[checksum_idx];
         }
-        packet[idx++] = ~checksum & 0xFF;
+        packet[packet_idx++] = ~checksum & 0xFF;
 
-        // 2. Send the packet
-        // NOTE: Replace 'pSerial->fd' with the actual file descriptor/handle of your sts_wb_
-        if (write(sts_wb_.pSerial->fd, packet, idx) != idx) {
+        if (write(sts_wb_.SCSerial->fd, packet, packet_idx) != packet_idx) {
             return false;
         }
-
-        // 3. Read ALL responses at once (CRITICAL: Do not loop calling read)
         uint8_t rxbuf[256];
-        int rxlen = read(sts_wb_.pSerial->fd, rxbuf, sizeof(rxbuf));
+        int rxlen = read(sts_wb_.SCSerial->fd, rxbuf, sizeof(rxbuf));
         if (rxlen <= 0) return false;
 
-        // 4. Parse response packets from the buffer
-        int pos = 0;
-        int parsed = 0;
-        while (pos + 6 <= rxlen) {
-            // Look for packet header
-            if (rxbuf[pos] != 0xFF || rxbuf[pos+1] != 0xFF) { 
-                pos++; 
+        int pos_idx = 0;
+        int parsed_N = 0;
+        while (pos_idx + 6 <= rxlen) {
+            if (rxbuf[pos_idx] != 0xFF || rxbuf[pos_idx+1] != 0xFF) {   // Look for packet header
+                pos_idx++; 
                 continue; 
             }
         
-            uint8_t id = rxbuf[pos+2];
-            uint8_t rlen = rxbuf[pos+3]; // Length of remaining bytes in this packet
-            if (pos + 4 + rlen > rxlen) break; // Incomplete packet
-
-            // Find the index of this servo ID
-            int si = -1;
-            for (size_t i = 0; i < servo_N_; i++) {
-                if (servo_channels_[i] == id) { si = i; break; }
+            uint8_t servo_id = rxbuf[pos_idx+2];
+            uint8_t remaining_len = rxbuf[pos_idx+3];                   // Length of remaining bytes in this packet
+            if (pos_idx + 4 + remaining_len > rxlen) break;             // Incomplete packet
+            int servo_id_idx = -1;
+            for (size_t servo_idx = 0; servo_idx < servo_N_; servo_idx++) {
+                if (servo_channels_[servo_idx] == servo_id) { 
+                    servo_id_idx = servo_idx; 
+                    break; 
+                }
             }
-
+            
             // ST Series response data starts after: Header(2) + ID(1) + Len(1) + Error(1) = 5 bytes offset
             // The official example shows the response length (0x0A) includes Error + 8 data bytes + Checksum
             // For 6 bytes of data (Pos+Vel+Load), length should be 1(Err)+6(Data)+1(Chk) = 8 (0x08)
-            if (si >= 0 && rlen >= 8) { 
-                uint8_t* data = &rxbuf[pos+5]; // Skip FF FF ID LEN ERR
-                sts_pos_[si] = *(int16_t*)&data[0];
-                sts_vel_[si] = *(int16_t*)&data[2];
-                sts_eff_[si] = *(int16_t*)&data[4];
-                parsed++;
+            if (servo_id_idx >= 0 && remaining_len >= 8) { 
+                uint8_t* data = &rxbuf[pos_idx+5];                      // Skip FF FF ID LEN ERR
+                sts_pos_[servo_id_idx] = *(int16_t*)&data[0];
+                sts_vel_[servo_id_idx] = *(int16_t*)&data[2];
+                sts_eff_[servo_id_idx] = *(int16_t*)&data[4];
+                parsed_N++;
             }
-            pos += 4 + rlen; // Move to the next packet
+            pos_idx += 4 + remaining_len;                               // Move to the next packet
         }
-        return parsed == (int)servo_N_;
+        return (parsed_N == (int)servo_N_);
     }
-    */
 }
 #include "pluginlib/class_list_macros.hpp"
 PLUGINLIB_EXPORT_CLASS(cubic_leg1_namespace::HardwareInterfaceST3215_cubic_leg1, hardware_interface::SystemInterface)
