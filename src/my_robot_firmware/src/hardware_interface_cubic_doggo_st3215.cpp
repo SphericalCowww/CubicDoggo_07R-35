@@ -115,9 +115,7 @@ namespace cubic_doggo_namespace {
         sts_wb_[0].SyncWritePosEx(&servo_channels_[0], servo_N_/2, &sts_pos_[0], &sts_vel_[0], &sts_acc_[0]);
         sts_wb_[1].SyncWritePosEx(&servo_channels_[servo_N_/2], servo_N_/2, 
                                   &sts_pos_[servo_N_/2], &sts_vel_[servo_N_/2], &sts_acc_[servo_N_/2]);
-        for (std::size_t servo_idx = 0; servo_idx < servo_N_; servo_idx++) {
-            set_state(joint_names[servo_idx]+"/position", rad_pos_[servo_idx]);
-        }
+        (void)read(rclcpp::Time(0, 0, get_clock()->get_clock_type()), rclcpp::Duration(0, 0));
 
         return hardware_interface::CallbackReturn::SUCCESS;
     }
@@ -131,7 +129,7 @@ namespace cubic_doggo_namespace {
         sts_wb_[0].SyncWritePosEx(&servo_channels_[0], servo_N_/2, &sts_pos_[0], &sts_vel_[0], &sts_acc_[0]);
         sts_wb_[1].SyncWritePosEx(&servo_channels_[servo_N_/2], servo_N_/2,
                                   &sts_pos_[servo_N_/2], &sts_vel_[servo_N_/2], &sts_acc_[servo_N_/2]);
- 
+        
         return hardware_interface::CallbackReturn::SUCCESS;
     }
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

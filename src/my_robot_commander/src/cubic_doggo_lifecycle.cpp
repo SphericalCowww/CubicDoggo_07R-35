@@ -279,7 +279,16 @@ private:
     }
     ///////////
     void legNamedTarget_(const std::string &name) {
-        is_busy_ = true;
+        is_busy_    = true;
+        is_walking_ = false;
+        std::this_thread::sleep_for(std::chrono::duration<double>(1.5/update_rate_));
+        loadCurrentRobotState_();
+        if (!all_legs_current_robot_state_) {
+            RCLCPP_ERROR(get_logger(), "CubicDoggoLifecycleManager:legNamedTarget_(): "
+                                       "failed to load current robot state");
+            is_busy_ = false;
+            return;
+        }
         if (name == "stand") {
             all_legs_interface_->setNamedTarget("stand_mid");
             idle_name_ = "stand_mid";
@@ -292,14 +301,15 @@ private:
         idle_name_ = name;
         planAndExecute_(); 
         RCLCPP_INFO(get_logger(), "CubicDoggoLifecycleManager:legNamedTarget_(): idle_name_ = %s",idle_name_.c_str());
-
         if (name == "stand") {
             control_initialized_ = false; 
         }
         is_busy_ = false;
     }
     void legJointTarget_(const std::vector<double> &joints) {
-        is_busy_ = true;
+        is_busy_    = true;
+        is_walking_ = false;
+        loadCurrentRobotState_();
         std::size_t legIdx = static_cast<std::size_t>(joints[0]);
         all_legs_current_robot_state_ = all_legs_interface_->getCurrentState(2.0);
         const std::vector<std::string>& leg_joint_names = leg_interface_[legIdx]->getJointNames();
@@ -312,7 +322,9 @@ private:
         is_busy_ = false;
     }
     void legPoseTarget_(int legIdxInput, double x, double y, double z) {
-        is_busy_ = true;
+        is_busy_    = true;
+        is_walking_ = false;
+        loadCurrentRobotState_();
         std::size_t legIdx = static_cast<std::size_t>(legIdxInput);
         geometry_msgs::msg::Pose target_pose = endEffector_pose_[legIdx].pose;
         target_pose.position.x = x;
@@ -483,6 +495,7 @@ private:
                 }
                 control_initialized_ = true;    
                 RCLCPP_INFO(get_logger(), "CubicDoggoLifecycleManager:controlLoop_(): home positions captured.");
+                continue;
             }
             
             moveit::core::RobotStatePtr target_state;
