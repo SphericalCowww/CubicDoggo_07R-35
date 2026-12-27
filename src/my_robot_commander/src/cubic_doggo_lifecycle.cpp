@@ -39,7 +39,7 @@ using custom_pose_array = my_robot_interface::msg::CubicDoggoLegPoseTarget;
 using custom_feet_array = my_robot_interface::msg::CubicDoggoLegFeetTarget;
 using ros_bool          = example_interfaces::msg::Bool;
 
-const double DEFAULT_VEL_SCALE = 0.5;
+const double DEFAULT_VEL_SCALE = 0.7;
 const double DEFAULT_ACC_SCALE = 0.2;
 static constexpr std::size_t legN_ = 4;
 static constexpr std::size_t jointNperLeg_ = 3;
@@ -456,7 +456,7 @@ private:
         double swing_fraction   = 0.40;                        // creep < 0.25 < stable trot < 0.5 < trot
         double x_stride_max = 0.015, y_stride_max = 0.025;
         double lift0 = 0.02, x_shift0 = 0.0, y_shift0 = 0.0;
-        std::array<double, legN_> lift_ratios = {1.0, 1.0, 0.5, 0.5};
+        std::array<double, legN_> lift_ratios = {0.9, 0.9, 1.0, 1.0};
         //////////////////////////////////////////////////////////////////////////////////////////////////////////////
         all_legs_robot_model_ = all_legs_interface_->getRobotModel();
         auto joint_model_group = all_legs_robot_model_->getJointModelGroup(all_legs_planning_group_);

@@ -112,9 +112,9 @@ namespace cubic_doggo_namespace {
         (void) previous_state;
        
         for (std::size_t servo_idx = 0; servo_idx < servo_N_; servo_idx++) initialize_servo_(servo_idx);
-        sts_wb_[0].SyncWritePosEx(&servo_channels_[0], servo_N_/2, &sts_pos_[0], &sts_vel_[0], &sts_acc_[0]);
+        sts_wb_[0].SyncWritePosEx(&servo_channels_[0], servo_N_/2, &sts_pos_w_[0], &sts_vel_w_[0], &sts_acc_w_[0]);
         sts_wb_[1].SyncWritePosEx(&servo_channels_[servo_N_/2], servo_N_/2, 
-                                  &sts_pos_[servo_N_/2], &sts_vel_[servo_N_/2], &sts_acc_[servo_N_/2]);
+                                  &sts_pos_w_[servo_N_/2], &sts_vel_w_[servo_N_/2], &sts_acc_w_[servo_N_/2]);
         (void)read(rclcpp::Time(0, 0, get_clock()->get_clock_type()), rclcpp::Duration(0, 0));
 
         return hardware_interface::CallbackReturn::SUCCESS;
@@ -126,9 +126,9 @@ namespace cubic_doggo_namespace {
         (void) previous_state;
 
         for (std::size_t servo_idx = 0; servo_idx < servo_N_; servo_idx++) initialize_servo_(servo_idx);
-        sts_wb_[0].SyncWritePosEx(&servo_channels_[0], servo_N_/2, &sts_pos_[0], &sts_vel_[0], &sts_acc_[0]);
+        sts_wb_[0].SyncWritePosEx(&servo_channels_[0], servo_N_/2, &sts_pos_w_[0], &sts_vel_w_[0], &sts_acc_w_[0]);
         sts_wb_[1].SyncWritePosEx(&servo_channels_[servo_N_/2], servo_N_/2,
-                                  &sts_pos_[servo_N_/2], &sts_vel_[servo_N_/2], &sts_acc_[servo_N_/2]);
+                                  &sts_pos_w_[servo_N_/2], &sts_vel_w_[servo_N_/2], &sts_acc_w_[servo_N_/2]);
         
         return hardware_interface::CallbackReturn::SUCCESS;
     }
@@ -140,7 +140,6 @@ namespace cubic_doggo_namespace {
         (void) time;  
         (void) period;
    
-         
         //auto t0_ = std::chrono::steady_clock::now();
         //std::thread thread0_(&HardwareInterfaceST3215_cubic_doggo::read_controller_range_, this, 0);
         //std::thread thread1_(&HardwareInterfaceST3215_cubic_doggo::read_controller_range_, this, 1);
@@ -156,14 +155,20 @@ namespace cubic_doggo_namespace {
         //RCLCPP_INFO(get_logger(), "READ_SYNC: took %.3f ms", 1000*dt);  
 
         for (std::size_t servo_idx = 0; servo_idx < servo_N_; servo_idx++) {
-            rad_pos_[servo_idx] = (double) (sts_range_-sts_pos_[servo_idx])*(2.0*M_PI)/sts_range_;
-            rad_vel_[servo_idx] = (double) -sts_vel_[servo_idx]            *(2.0*M_PI)/sts_range_;
-            rad_eff_[servo_idx] = (double) static_cast<int16_t>(sts_eff_[servo_idx]); // for Present_Load 
+            rad_pos_r_[servo_idx] = (double) (sts_range_-sts_pos_r_[servo_idx])*(2.0*M_PI)/sts_range_;
+            rad_vel_r_[servo_idx] = (double) -sts_vel_r_[servo_idx]            *(2.0*M_PI)/sts_range_;
+            rad_eff_r_[servo_idx] = (double) static_cast<int16_t>(sts_eff_r_[servo_idx]); // for Present_Load 
             // see: src/my_robot_description/urdf/cubic_doggo.ros2_control.xacro
-            set_state(joint_names[servo_idx]+"/position", rad_pos_[servo_idx]);
-            set_state(joint_names[servo_idx]+"/velocity", rad_vel_[servo_idx]);
-            set_state(joint_names[servo_idx]+"/effort",   rad_eff_[servo_idx]);
+            set_state(joint_names[servo_idx]+"/position", rad_pos_r_[servo_idx]);
+            set_state(joint_names[servo_idx]+"/velocity", rad_vel_r_[servo_idx]);
+            set_state(joint_names[servo_idx]+"/effort",   rad_eff_r_[servo_idx]);
         }
+
+        //for (std::size_t servo_idx = 0; servo_idx < servo_N_; servo_idx++) {
+        //    RCLCPP_INFO(get_logger(), "Joint %s | ID %d | raw position %d | rad %.5f",
+        //                joint_names[servo_idx].c_str(), servo_channels_[servo_idx], sts_pos_r_[servo_idx],
+        //                rad_pos_r_[servo_idx]);
+        //}
         return hardware_interface::return_type::OK;
     }
     hardware_interface::return_type HardwareInterfaceST3215_cubic_doggo::write(
@@ -175,13 +180,16 @@ namespace cubic_doggo_namespace {
         
         // see: src/my_robot_description/urdf/cubic_doggo.ros2_control.xacro
         for (std::size_t servo_idx = 0; servo_idx < servo_N_; servo_idx++) {
-            rad_pos_[servo_idx] = get_command(joint_names[servo_idx]+"/position");
-            if (std::isnan(rad_pos_[servo_idx]) == true) initialize_servo_(servo_idx); 
-            sts_pos_[servo_idx] =static_cast<s16>(std::round((2.0*M_PI-rad_pos_[servo_idx])*sts_range_/(2.0*M_PI)));
+            rad_pos_w_[servo_idx] = get_command(joint_names[servo_idx]+"/position");
+            if (std::isnan(rad_pos_w_[servo_idx]) == true) {
+                rad_pos_w_[servo_idx] = rad_pos_init_[servo_idx];
+            } 
+            sts_pos_w_[servo_idx] = static_cast<s16>( std::round((2.0*M_PI-rad_pos_w_[servo_idx])*sts_range_/
+                                                                 (2.0*M_PI)) );
         }
-        sts_wb_[0].SyncWritePosEx(&servo_channels_[0], servo_N_/2, &sts_pos_[0], &sts_vel_[0], &sts_acc_[0]);
+        sts_wb_[0].SyncWritePosEx(&servo_channels_[0], servo_N_/2, &sts_pos_w_[0], &sts_vel_w_[0], &sts_acc_w_[0]);
         sts_wb_[1].SyncWritePosEx(&servo_channels_[servo_N_/2], servo_N_/2,
-                                  &sts_pos_[servo_N_/2], &sts_vel_[servo_N_/2], &sts_acc_[servo_N_/2]);
+                                  &sts_pos_w_[servo_N_/2], &sts_vel_w_[servo_N_/2], &sts_acc_w_[servo_N_/2]);
 
         return hardware_interface::return_type::OK;
     }
@@ -194,12 +202,10 @@ namespace cubic_doggo_namespace {
     }
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     void HardwareInterfaceST3215_cubic_doggo::initialize_servo_(uint8_t servo_idx) {
-        rad_pos_[servo_idx] = rad_pos_init_[servo_idx];
-        rad_vel_[servo_idx] = 0.0;
-        rad_eff_[servo_idx] = 0.0;
-        sts_pos_[servo_idx] = static_cast<s16>(std::round((2.0*M_PI-rad_pos_[servo_idx])*sts_range_/(2.0*M_PI)));
-        sts_vel_[servo_idx] = 0;
-        sts_eff_[servo_idx] = 0;
+        rad_pos_w_[servo_idx] = rad_pos_init_[servo_idx];
+        sts_pos_w_[servo_idx] = static_cast<s16>(std::round((2.0*M_PI-rad_pos_w_[servo_idx])*sts_range_/(2.0*M_PI)));
+        sts_vel_w_[servo_idx] = MAX_VEL;
+        sts_acc_w_[servo_idx] = MAX_ACC;
     }
     void HardwareInterfaceST3215_cubic_doggo::read_controller_range_(std::size_t sts_idx) {
         std::size_t servo_start_idx = (sts_idx == 0) ? 0 : servo_N_/2;
@@ -207,11 +213,11 @@ namespace cubic_doggo_namespace {
         for (std::size_t servo_idx = servo_start_idx; servo_idx < servo_end_idx; servo_idx++) {
             uint8_t raw_data[6];
             if (sts_wb_[sts_idx].Read(servo_channels_[servo_idx], 56, raw_data, 6) == 6) {
-                sts_pos_[servo_idx] = *(s16*) &raw_data[0];
-                sts_vel_[servo_idx] = *(s16*) &raw_data[2];
-                sts_eff_[servo_idx] = *(s16*) &raw_data[4];
+                sts_pos_r_[servo_idx] = *(s16*) &raw_data[0];
+                sts_vel_r_[servo_idx] = *(s16*) &raw_data[2];
+                sts_eff_r_[servo_idx] = *(s16*) &raw_data[4];
             } else {
-                sts_eff_[servo_idx] = -32768; 
+                sts_eff_r_[servo_idx] = -32768; 
             }
         }
     }
@@ -228,12 +234,12 @@ namespace cubic_doggo_namespace {
         }
         for (std::size_t servo_idx = servo_start_idx; servo_idx < servo_end_idx; servo_idx++) {
             if (sts_wb_[sts_idx].syncReadPacketRx(servo_channels_[servo_idx], raw_data)) {
-                sts_pos_[servo_idx] = sts_wb_[sts_idx].syncReadRxPacketToWrod(15);
-                sts_vel_[servo_idx] = sts_wb_[sts_idx].syncReadRxPacketToWrod(15);
-                sts_eff_[servo_idx] = sts_wb_[sts_idx].syncReadRxPacketToWrod(15);
+                sts_pos_r_[servo_idx] = sts_wb_[sts_idx].syncReadRxPacketToWrod(15);
+                sts_vel_r_[servo_idx] = sts_wb_[sts_idx].syncReadRxPacketToWrod(15);
+                sts_eff_r_[servo_idx] = sts_wb_[sts_idx].syncReadRxPacketToWrod(15);
 
             } else {
-                sts_eff_[servo_idx] = -32768;
+                sts_eff_r_[servo_idx] = -32768;
             }
         }
         sts_wb_[sts_idx].syncReadEnd();

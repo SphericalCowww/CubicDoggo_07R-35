@@ -108,9 +108,7 @@ namespace cubic_leg1_namespace {
         //rclcpp::Duration lifetime = time - start_time_;
    
 
-
-        // WARNING: TURN OFF CURRENT READ CODE DUE TO LATENCY
-        read_controller_range_();
+        //read_controller_range_();
         read_controller_range_sync_();
 
 
