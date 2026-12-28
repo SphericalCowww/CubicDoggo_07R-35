@@ -181,9 +181,7 @@ namespace cubic_doggo_namespace {
         // see: src/my_robot_description/urdf/cubic_doggo.ros2_control.xacro
         for (std::size_t servo_idx = 0; servo_idx < servo_N_; servo_idx++) {
             rad_pos_w_[servo_idx] = get_command(joint_names[servo_idx]+"/position");
-            if (std::isnan(rad_pos_w_[servo_idx]) == true) {
-                rad_pos_w_[servo_idx] = rad_pos_init_[servo_idx];
-            } 
+            if (std::isnan(rad_pos_w_[servo_idx]) == true) initialize_servo_(servo_idx);
             sts_pos_w_[servo_idx] = static_cast<s16>( std::round((2.0*M_PI-rad_pos_w_[servo_idx])*sts_range_/
                                                                  (2.0*M_PI)) );
         }

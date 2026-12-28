@@ -7,6 +7,8 @@
 
 #define MIN_POSITION 0
 #define MAX_POSITION 4095
+#define MAX_VEL 2000
+#define MAX_ACC 50
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 namespace cubic_leg1_namespace {
     class HardwareInterfaceST3215_cubic_leg1: public hardware_interface::SystemInterface
@@ -40,14 +42,17 @@ namespace cubic_leg1_namespace {
             std::size_t servo_N_ = 3;
             uint8_t servo_channels_[3];
             double  rad_pos_init_  [3];
-            double  rad_pos_       [3];
-            double  rad_vel_       [3];
-            double  rad_acc_       [3];
-            double  rad_eff_       [3];
-            s16     sts_pos_       [3];
-            u16     sts_vel_       [3];
-            u8      sts_acc_       [3];
-            s16     sts_eff_       [3];
+            double  rad_pos_w_     [12];
+            s16     sts_pos_w_     [12];
+            u16     sts_vel_w_     [12];
+            u8      sts_acc_w_     [12];
+
+            double  rad_pos_r_     [12];
+            double  rad_vel_r_     [12];
+            double  rad_eff_r_     [12];
+            s16     sts_pos_r_     [12];
+            u16     sts_vel_r_     [12];
+            s16     sts_eff_r_     [12];
             s16     sts_range_ = MAX_POSITION + 1 - MIN_POSITION;
 
             void initialize_servo_(uint8_t servo_idx);

@@ -76,10 +76,8 @@ namespace cubic_leg1_namespace {
         (void) previous_state;
        
         for (std::size_t servo_idx = 0; servo_idx < servo_N_; servo_idx++) initialize_servo_(servo_idx);
-        sts_wb_.SyncWritePosEx(&servo_channels_[0], servo_N_, &sts_pos_[0], &sts_vel_[0], &sts_acc_[0]);
-        for (std::size_t servo_idx = 0; servo_idx < servo_N_; servo_idx++) {
-            set_state(joint_names[servo_idx]+"/position", rad_pos_[servo_idx]);
-        }
+        sts_wb_.SyncWritePosEx(&servo_channels_[0], servo_N_, &sts_pos_w_[0], &sts_vel_w_[0], &sts_acc_w_[0]);
+        (void)read(rclcpp::Time(0, 0, get_clock()->get_clock_type()), rclcpp::Duration(0, 0));
 
         return hardware_interface::CallbackReturn::SUCCESS;
     }
@@ -90,7 +88,7 @@ namespace cubic_leg1_namespace {
         (void) previous_state;
 
         for (std::size_t servo_idx = 0; servo_idx < servo_N_; servo_idx++) initialize_servo_(servo_idx);
-        sts_wb_.SyncWritePosEx(&servo_channels_[0], servo_N_, &sts_pos_[0], &sts_vel_[0], &sts_acc_[0]);
+        sts_wb_.SyncWritePosEx(&servo_channels_[0], servo_N_, &sts_pos_w_[0], &sts_vel_w_[0], &sts_acc_w_[0]);
         
         return hardware_interface::CallbackReturn::SUCCESS;
     }
@@ -108,18 +106,18 @@ namespace cubic_leg1_namespace {
         //rclcpp::Duration lifetime = time - start_time_;
    
 
-        //read_controller_range_();
-        read_controller_range_sync_();
+        //read_controller_range_();                                         // NOTE: sequential   read
+        read_controller_range_sync_();                                      // NOTE: synchronized read
 
 
         for (std::size_t servo_idx = 0; servo_idx < servo_N_; servo_idx++) {
-            rad_pos_[servo_idx] = (double) (sts_range_-sts_pos_[servo_idx])*(2.0*M_PI)/sts_range_;
-            rad_vel_[servo_idx] = (double) -sts_vel_[servo_idx]            *(2.0*M_PI)/sts_range_;
-            rad_eff_[servo_idx] = (double) static_cast<int16_t>(sts_eff_[servo_idx]); // for Present_Load 
+            rad_pos_r_[servo_idx] = (double) (sts_range_-sts_pos_r_[servo_idx])*(2.0*M_PI)/sts_range_;
+            rad_vel_r_[servo_idx] = (double) -sts_vel_r_[servo_idx]            *(2.0*M_PI)/sts_range_;
+            rad_eff_r_[servo_idx] = (double) static_cast<int16_t>(sts_eff_r_[servo_idx]); // for Present_Load 
             // see: src/my_robot_description/urdf/cubic_leg1.ros2_control.xacro
-            set_state(joint_names[servo_idx]+"/position", rad_pos_[servo_idx]);
-            set_state(joint_names[servo_idx]+"/velocity", rad_vel_[servo_idx]);
-            set_state(joint_names[servo_idx]+"/effort",   rad_eff_[servo_idx]);
+            set_state(joint_names[servo_idx]+"/position", rad_pos_r_[servo_idx]);
+            set_state(joint_names[servo_idx]+"/velocity", rad_vel_r_[servo_idx]);
+            set_state(joint_names[servo_idx]+"/effort",   rad_eff_r_[servo_idx]);
         }
         return hardware_interface::return_type::OK;
     }
@@ -132,11 +130,12 @@ namespace cubic_leg1_namespace {
         
         // see: src/my_robot_description/urdf/cubic_leg1.ros2_control.xacro
         for (std::size_t servo_idx = 0; servo_idx < servo_N_; servo_idx++) {
-            rad_pos_[servo_idx] = get_command(joint_names[servo_idx]+"/position");
-            if (std::isnan(rad_pos_[servo_idx]) == true) initialize_servo_(servo_idx); 
-            sts_pos_[servo_idx] = static_cast<s16>(std::round((2.0*M_PI-rad_pos_[servo_idx])*sts_range_/(2.0*M_PI)));
+            rad_pos_w_[servo_idx] = get_command(joint_names[servo_idx]+"/position");
+            if (std::isnan(rad_pos_w_[servo_idx]) == true) initialize_servo_(servo_idx); 
+            sts_pos_w_[servo_idx] = static_cast<s16>(
+                                        std::round((2.0*M_PI-rad_pos_w_[servo_idx])*sts_range_/(2.0*M_PI)) );
         }
-        sts_wb_.SyncWritePosEx(&servo_channels_[0], servo_N_, &sts_pos_[0], &sts_vel_[0], &sts_acc_[0]);
+        sts_wb_.SyncWritePosEx(&servo_channels_[0], servo_N_, &sts_pos_w_[0], &sts_vel_w_[0], &sts_acc_w_[0]);
 
         return hardware_interface::return_type::OK;
     }
@@ -148,13 +147,10 @@ namespace cubic_leg1_namespace {
     }
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     void HardwareInterfaceST3215_cubic_leg1::initialize_servo_(uint8_t servo_idx) {
-        rad_pos_[servo_idx] = rad_pos_init_[servo_idx];
-        rad_vel_[servo_idx] = 0.0; 
-        rad_eff_[servo_idx] = 0.0;
-        sts_pos_[servo_idx] = static_cast<s16>(std::round((2.0*M_PI-rad_pos_[servo_idx])*sts_range_/(2.0*M_PI)));
-        sts_vel_[servo_idx] = 0;
-        sts_acc_[servo_idx] = 0;
-        sts_eff_[servo_idx] = 0;
+        rad_pos_w_[servo_idx] = rad_pos_init_[servo_idx];
+        sts_pos_w_[servo_idx] = static_cast<s16>(std::round((2.0*M_PI-rad_pos_w_[servo_idx])*sts_range_/(2.0*M_PI)));
+        sts_vel_w_[servo_idx] = MAX_VEL;
+        sts_acc_w_[servo_idx] = MAX_ACC;
     }
     void HardwareInterfaceST3215_cubic_leg1::read_controller_range_() {
         auto t0 = std::chrono::steady_clock::now();     
@@ -162,11 +158,11 @@ namespace cubic_leg1_namespace {
         for (std::size_t servo_idx = 0; servo_idx < servo_N_; servo_idx++) {
             uint8_t raw_data[6];
             if (sts_wb_.Read(servo_channels_[servo_idx], 56, raw_data, 6) == 6) {
-                sts_pos_[servo_idx] = *(s16*) &raw_data[0];
-                sts_vel_[servo_idx] = *(s16*) &raw_data[2];
-                sts_eff_[servo_idx] = *(s16*) &raw_data[4];
+                sts_pos_r_[servo_idx] = *(s16*) &raw_data[0];
+                sts_vel_r_[servo_idx] = *(s16*) &raw_data[2];
+                sts_eff_r_[servo_idx] = *(s16*) &raw_data[4];
             } else {
-                sts_eff_[servo_idx] = -32768; 
+                sts_eff_r_[servo_idx] = -32768; 
             }
         }
 
@@ -181,11 +177,11 @@ namespace cubic_leg1_namespace {
         sts_wb_.syncReadPacketTx(servo_channels_, servo_N_, SMS_STS_PRESENT_POSITION_L, sizeof(raw_data));
         for (std::size_t servo_idx = 0; servo_idx < servo_N_; servo_idx++) {
             if (sts_wb_.syncReadPacketRx(servo_channels_[servo_idx], raw_data)) {
-                sts_pos_[servo_idx] = sts_wb_.syncReadRxPacketToWrod(15);
-                sts_vel_[servo_idx] = sts_wb_.syncReadRxPacketToWrod(15);
-                sts_eff_[servo_idx] = sts_wb_.syncReadRxPacketToWrod(15);
+                sts_pos_r_[servo_idx] = sts_wb_.syncReadRxPacketToWrod(15);
+                sts_vel_r_[servo_idx] = sts_wb_.syncReadRxPacketToWrod(15);
+                sts_eff_r_[servo_idx] = sts_wb_.syncReadRxPacketToWrod(15);
             } else {
-                sts_eff_[servo_idx] = -32768;
+                sts_eff_r_[servo_idx] = -32768;
             }
         }
         sts_wb_.syncReadEnd();
