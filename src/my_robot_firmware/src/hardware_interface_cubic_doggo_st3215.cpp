@@ -232,10 +232,16 @@ namespace cubic_doggo_namespace {
         }
         for (std::size_t servo_idx = servo_start_idx; servo_idx < servo_end_idx; servo_idx++) {
             if (sts_wb_[sts_idx].syncReadPacketRx(servo_channels_[servo_idx], raw_data)) {
-                sts_pos_r_[servo_idx] = sts_wb_[sts_idx].syncReadRxPacketToWrod(15);
-                sts_vel_r_[servo_idx] = sts_wb_[sts_idx].syncReadRxPacketToWrod(15);
-                sts_eff_r_[servo_idx] = sts_wb_[sts_idx].syncReadRxPacketToWrod(15);
-
+                const int sts_pos_r = sts_wb_[sts_idx].syncReadRxPacketToWrod(0);
+                const int sts_vel_r = sts_wb_[sts_idx].syncReadRxPacketToWrod(15);
+                const int sts_eff_r = sts_wb_[sts_idx].syncReadRxPacketToWrod(10);
+                sts_pos_r_[servo_idx] = sts_pos_r;
+                sts_vel_r_[servo_idx] = sts_vel_r;
+                sts_eff_r_[servo_idx] = sts_eff_r;
+                //RCLCPP_INFO(get_logger(), "ID %d: pos=%d vel=%d load=%d; pos_=%d vel_=%d load_=%d",
+                //                          servo_channels_[servo_idx], sts_pos_r, sts_vel_r, sts_eff_r,
+                //                          sts_pos_r_[servo_idx], sts_vel_r_[servo_idx], sts_eff_r_[servo_idx]);
+                
             } else {
                 sts_eff_r_[servo_idx] = -32768;
             }

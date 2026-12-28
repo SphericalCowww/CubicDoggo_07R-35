@@ -51,7 +51,7 @@ namespace cubic_doggo_namespace {
             double  rad_vel_r_     [12];
             double  rad_eff_r_     [12];
             s16     sts_pos_r_     [12];
-            u16     sts_vel_r_     [12];
+            s16     sts_vel_r_     [12];
             s16     sts_eff_r_     [12];
             s16     sts_range_ = MAX_POSITION + 1 - MIN_POSITION;
 
