@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
-    <ros2_control name="cubic_doggo_controller" type="system" rw_rate="100" is_async="true">
+    <ros2_control name="cubic_doggo_controller" type="system" rw_rate="200" is_async="true">
         <properties>
             <property name="thread_priority">30</property>
             <property name="affinity">[2]</property>

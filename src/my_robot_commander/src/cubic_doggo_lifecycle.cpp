@@ -452,11 +452,11 @@ private:
 
         auto loop_rate = rclcpp::WallRate(update_rate_);        // Hz, for consistent loop rate
         double maxVelScale = 1.0, maxAccScale = 1.0;
-        int    waypoint_N_walk  = 60;                         // number of waypoints for each cycle
+        int    waypoint_N_walk  = 120;//60;                         // number of waypoints for each cycle
         double swing_fraction   = 0.40;                        // creep < 0.25 < stable trot < 0.5 < trot
-        double x_stride_max = 0.015, y_stride_max = 0.025;
-        double lift0 = 0.02, x_shift0 = 0.0, y_shift0 = 0.0;
-        std::array<double, legN_> lift_ratios = {0.9, 0.9, 1.0, 1.0};
+        double x_stride_max = 0.02, y_stride_max = 0.025;
+        double lift0 = 0.015, x_shift0 = 0.0, y_shift0 = 0.0;
+        std::array<double, legN_> lift_ratios = {0.5, 0.5, 1.0, 1.0};
         //////////////////////////////////////////////////////////////////////////////////////////////////////////////
         all_legs_robot_model_ = all_legs_interface_->getRobotModel();
         auto joint_model_group = all_legs_robot_model_->getJointModelGroup(all_legs_planning_group_);
