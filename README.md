@@ -1,10 +1,9 @@
 # Cubic Doggo 07R-35: Homemade 12-DOF 4-Legged Robot Recipe, With IMU
 
 Cubic Doggo 07R-35 Wouf High IMUbility is an upgrade from [Cubic Doggo 07B Wouf](https://github.com/SphericalCowww/CubicDoggo). It receives several firmware/software improvements and uses an IMU for balance:
-
-    * The firmware has been "corrected", so regardless of gait, using the 07R-35 firmware is recommended over 07B firmware
-    * The ST3215 servo feedback has been upgraded to synchronized read. For 12 servos, the latency has been improved from ~10 ms to ~2 ms
-    * The gait is updated to be continuous, such that the command can make changes without waiting for a complete gait cycle to finish
+  * The firmware has been "corrected", so regardless of gait, using the 07R-35 firmware is recommended over 07B firmware
+  * The ST3215 servo feedback is upgraded to synchronized read. For 12 servos, the latency improves from ~10 ms to ~2 ms
+  * The gait is updated to be continuous, such that the command can make changes without waiting for a complete gait cycle to finish
 
 ## Base Setup without IMU
 
