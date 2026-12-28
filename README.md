@@ -57,12 +57,8 @@ To test 1 leg,
     ## Add: RobotModel
     ## RobotModel: Description Topic: /robot_description
     # on another terminal
-    ros2 topic pub -1 /leg1_set_named example_interfaces/msg/String "{data: "pose1"}"
     ros2 topic pub -1 /leg1_set_joint example_interfaces/msg/Float64MultiArray "{data: [3.14, 3.14, 3.14]}"
-    # record read position 
     ros2 topic pub -1 /leg1_set_pose my_robot_interface/msg/CubicLeg1PoseTarget "{x: 0.09, y: 0.14, z: 0.14, use_cartesian_path: false}"
-    ros2 service call /leg1_walk_toggle std_srvs/srv/SetBool "{data: true}"     # IK very easy to fail
-    ros2 service call /leg1_walk_toggle std_srvs/srv/SetBool "{data: false}"
     ros2 lifecycle set /cubic_leg1_lifecycle deactivate
     ros2 lifecycle set /cubic_leg1_lifecycle shutdown
 
@@ -86,7 +82,24 @@ To run the full robot,
     ros2 service call /leg_walk_toggle std_srvs/srv/SetBool "{data: true}"
     ros2 service call /leg_walk_toggle std_srvs/srv/SetBool "{data: false}"
 
-To automatically start the robot when boot,
+### Tracking/plotting variables using PlotJuggler
+
+To track the values (remember to connect the RaspPi to a monitor):
+
+    # on another terminal for plotjuggler
+    sudo apt install ros-jazzy-plotjuggler-ros
+    ros2 run plotjuggler plotjuggler
+    # load CubicDoggo_07R-35/monitor_plot.xml 
+    # or starting over again:
+    ## Streaming: ROS2 Topic Subscriber
+    ## Start => locate the following
+    ### /cubic_doggo/joint_states
+    ## OK
+    ## on the left panel, expand /joint_states and drag the variable to the center for live plotting
+
+### Running robot when booting
+
+To automatically start the robot when booting,
 
     cd CubicDoggo_07R-35/
     chmod +x start_robot.sh
