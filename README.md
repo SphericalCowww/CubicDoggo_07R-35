@@ -41,16 +41,50 @@ Download ``ST/SC serial bus servo control library (Linux)`` from <a href="https:
     python3 -m venv CubicDoggo_07R-35_env
     source CubicDoggo_07R-35_env/bin/activate
     pip install catkin_pkg empy lark
-    cd CubicDoggo_07R-35/
-    colcon build --parallel-workers 1
-
+    
 To test 1 leg,
 
+    # if hardware is not yet connected, use the mock engine
+    ## vim CubicDoggo_07B/src/my_robot_description/urdf/cubic_leg1.ros2_control.xacro
+    ### uncomment: <!--plugin>mock_components/GenericSystem</plugin-->
+    ### comment out: <plugin>cubic_doggo_namespace/HardwareInterfaceST3215_cubic_leg1</plugin>
+    cd CubicDoggo_07R-35/
+    colcon build 
+    source install/setup.bash
     ros2 launch my_robot_bringup cubic_leg1.with_lifecycle.launch.py
+    # if no config loaded
+    ## Fixed Frame: base_link
+    ## Add: RobotModel
+    ## RobotModel: Description Topic: /robot_description
+    # on another terminal
+    ros2 topic pub -1 /leg1_set_named example_interfaces/msg/String "{data: "pose1"}"
+    ros2 topic pub -1 /leg1_set_joint example_interfaces/msg/Float64MultiArray "{data: [3.14, 3.14, 3.14]}"
+    # record read position 
+    ros2 topic pub -1 /leg1_set_pose my_robot_interface/msg/CubicLeg1PoseTarget "{x: 0.09, y: 0.14, z: 0.14, use_cartesian_path: false}"
+    ros2 service call /leg1_walk_toggle std_srvs/srv/SetBool "{data: true}"     # IK very easy to fail
+    ros2 service call /leg1_walk_toggle std_srvs/srv/SetBool "{data: false}"
+    ros2 lifecycle set /cubic_leg1_lifecycle deactivate
+    ros2 lifecycle set /cubic_leg1_lifecycle shutdown
 
 To run the full robot,
 
+    ls -l /dev/serial/by-id/
+    vim src/my_robot_description/urdf/cubic_doggo.ros2_control.xacro
+    # Update the configuration to match the driver boards' unique IDs, for example,
+    ## <param name="port_name_front">/dev/serial/by-id/usb-1a86_USB_Single_Serial_5B14033936-if00</param>
+    ## <param name="port_name_back"> /dev/serial/by-id/usb-1a86_USB_Single_Serial_5B14029539-if00</param>
+    colcon build
+    source install/setup.bash
     ros2 launch my_robot_bringup cubic_doggo.with_lifecycle.launch.py
+    # on another terminal
+    ros2 topic pub -1 /leg_set_named example_interfaces/msg/String "{data: "rest"}"
+    ros2 topic pub -1 /leg_set_named example_interfaces/msg/String "{data: "stand"}"
+    ros2 topic pub -1 /leg_set_named example_interfaces/msg/String "{data: "sit"}"
+    ros2 topic pub -1 /leg_set_named example_interfaces/msg/String "{data: "bow"}"
+    ros2 topic pub -1 /leg_set_joint example_interfaces/msg/Float64MultiArray "{data: [0, 3.14, 3.14, 3.54]}"
+    ros2 topic pub -1 /leg_set_pose my_robot_interface/msg/CubicDoggoLegPoseTarget "{leg_index: 0, x: 0.09, y: 0.14, z: 0.14}" 
+    ros2 service call /leg_walk_toggle std_srvs/srv/SetBool "{data: true}"
+    ros2 service call /leg_walk_toggle std_srvs/srv/SetBool "{data: false}"
 
 To automatically start the robot when boot,
 
