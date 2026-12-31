@@ -84,7 +84,7 @@ To run the full robot,
 
 ### Tracking/plotting variables using PlotJuggler
 
-To track the values (remember to connect the RaspPi to a monitor):
+To track the values (remember to connect the Raspberry Pi to a monitor):
 
     # on another terminal for plotjuggler
     sudo apt install ros-jazzy-plotjuggler-ros
